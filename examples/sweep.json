@@ -1,0 +1,10 @@
+{
+  "radii_nm": [6000, 10000, 14000],
+  "gaps_nm": [120, 180, 240],
+  "width_nm": 450,
+  "length_nm": 220000,
+  "pitch_nm": 38000,
+  "clearance_nm": 4000,
+  "min_gap_nm": 100,
+  "min_radius_nm": 4000
+}

@@ -1,0 +1,6 @@
+{
+  "radii_nm": [8000],
+  "gaps_nm": [160],
+  "length_nm": 120000,
+  "pitch_nm": 25000
+}
