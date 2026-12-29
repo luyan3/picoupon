@@ -128,6 +128,9 @@ def test_reject_json_errors(tmp_path, data):
         ("placement", "placement"),
         ("width", "vertices"),
         ("label", "labels"),
+        ("rotated_label", "labels"),
+        ("scaled_label", "labels"),
+        ("shifted_anchor", "labels"),
         ("mirror", "transform"),
         ("layer", "core layer"),
         ("extra", "cell names"),
@@ -143,6 +146,12 @@ def test_reject_gds_changes(tmp_path, corruption, reason):
         lib["BUS"].polygons[0].scale(1, 1.1)
     elif corruption == "label":
         lib["R6000G120"].labels[0].text = "wrong"
+    elif corruption == "rotated_label":
+        lib["R6000G120"].labels[0].rotation = 0.1
+    elif corruption == "scaled_label":
+        lib["R6000G120"].labels[1].magnification = 2
+    elif corruption == "shifted_anchor":
+        lib["R6000G120"].labels[0].anchor = "ne"
     elif corruption == "mirror":
         lib["COUPON"].references[1].x_reflection = True
     elif corruption == "layer":

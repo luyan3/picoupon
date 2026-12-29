@@ -111,7 +111,16 @@ def _verify_cell(cell, references, labels, polygons) -> list[np.ndarray]:
     _require(len(found) == len(cell.references) and found == references, f"{name} placement")
     read_labels = [(l.text, l.layer, tuple(_nm(l.origin))) for l in cell.labels]
     _require(
-        sorted(read_labels) == sorted(labels) and all(l.texttype == 0 for l in cell.labels),
+        sorted(read_labels) == sorted(labels)
+        and all(
+            label.texttype == 0
+            and label.anchor == "o"
+            and label.magnification == 1
+            and label.rotation == 0
+            and not label.x_reflection
+            and not label.repetition.size
+            for label in cell.labels
+        ),
         f"{name} labels",
     )
     _require(len(cell.polygons) == len(polygons), f"{name} polygon count")
