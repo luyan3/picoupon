@@ -1,5 +1,7 @@
 # picoupon
 
+**[Explore the GDSII readback · 在线查看版图](https://luyan3.github.io/picoupon/)**
+
 **Generate a silicon photonics microring test coupon and keep the device IDs with the measurements.** A JSON recipe becomes a hierarchical GDSII layout, a CSV port map and an offline inspector. Each ring gets its own bus. Two straight buses bracket the sweep as references.
 
 硅光微环测试片生成器。按半径和耦合间隙批量生成版图，从导出的 GDSII 回读实际几何尺寸，生成端口清单和离线交互预览。[中文指南](#中文指南)
