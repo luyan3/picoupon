@@ -68,7 +68,15 @@ The GDS hierarchy starts at `COUPON`. Each device cell references the common `BU
 
 Use `device_id` to join spectra to the manifest. For example, `R10000G180` has a 10 µm centerline radius and a 180 nm gap. Its west and east ports are at (0, 190) µm and (220, 190) µm. Its ring center is at (110, 200.630) µm. Blank CSV fields mark inapplicable dimensions. `clearance_below_nm` measures from the lowest edge of this lane to the highest edge of its neighbor below.
 
-If you separately install RingTrace and measure that device, save the wavelength and through-port power in columns `wavelength_nm,power_db`. Convert the manifest radius from nm to µm when fitting the scan.
+**Two placements in gdsfactory.** The [round-trip example](examples/gdsfactory_roundtrip.py) reads the bundled GDS and CSV, rebuilds the 22 ports, then places two copies in a parent cell and rotates the second by 90°. It promotes both sets of ports with distinct prefixes and checks all coordinates, orientations and widths on reimport. Run it as a standalone process from the repository root. It clears the gdsfactory cell cache between imports.
+
+```sh
+uv run --no-project --python 3.12 --with gdsfactory==9.51.0 python examples/gdsfactory_roundtrip.py
+```
+
+With this version, both hierarchical and flattened exports retain all 44 promoted ports when `with_metadata=True`. Turning metadata off leaves the 44 port texts but zero native ports on reimport. The repeated labels still identify local ports. For example, `B_R10000G180.W` now faces 270° at (610, 100) µm. The example uses the generic PDK and checks layout bookkeeping only.
+
+If you separately install [RingTrace](https://github.com/luyan3/ringtrace) and measure that device, save the wavelength and through-port power in columns `wavelength_nm,power_db`. Convert the manifest radius from nm to µm when fitting the scan.
 
 ```sh
 ringtrace fit R10000G180.csv -o fit-R10000G180 --radius-um 10

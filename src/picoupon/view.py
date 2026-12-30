@@ -7,6 +7,7 @@ from pathlib import Path
 from string import Template
 
 from .gds import Report
+from .model import Recipe
 
 NS = 'xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"'
 BLUE, LINE, WHITE = "#123f89", "#adcff1", "#f9fdff"
@@ -264,11 +265,30 @@ def _panels(report, selected):
 {_drawing(d, report.recipe)}</g>"""
 
 
+# The hosted screenshot and canonical URL describe only the default sweep.
+_DEMO_META = """<link rel="canonical" href="https://luyan3.github.io/picoupon/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://luyan3.github.io/picoupon/">
+<meta property="og:title" content="picoupon | Microring layout and port map">
+<meta property="og:description" content="Select a microring to inspect the gap between its bus and ring. Match its device ID to the port coordinates read back from the GDSII file.">
+<meta property="og:image" content="https://luyan3.github.io/picoupon/inspector.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1440">
+<meta property="og:image:height" content="920">
+<meta property="og:image:alt" content="A microring layout, its port map and a magnified view of the 180 nm coupling gap.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="picoupon | Microring layout and port map">
+<meta name="twitter:description" content="Select a microring to inspect the gap between its bus and ring. Match its device ID to the port coordinates read back from the GDSII file.">
+<meta name="twitter:image" content="https://luyan3.github.io/picoupon/inspector.png">
+<meta name="twitter:image:alt" content="A microring layout, its port map and a magnified view of the 180 nm coupling gap.">
+"""
+
+
 def html(report: Report) -> str:
     """Inline styles, paths and controls so the result also works over file://."""
     selected = report.devices[len(report.devices) // 2]
     template = Template((ASSETS / "page.html").read_text(encoding="utf-8"))
-    return template.substitute(
+    page = template.substitute(
         style=(ASSETS / "sheet.css").read_text(encoding="utf-8"),
         script=(ASSETS / "controls.js").read_text(encoding="utf-8"),
         namespace=NS,
@@ -287,3 +307,6 @@ def html(report: Report) -> str:
         port_y=_um(selected["port_y_nm"]),
         center=f"({_um(selected['center_x_nm'])}, {_um(selected['center_y_nm'])})",
     )
+    if report.recipe == Recipe():
+        page = page.replace("<title>", _DEMO_META + "<title>", 1)
+    return page
