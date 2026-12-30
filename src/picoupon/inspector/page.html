@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Check the coupling gap, centreline radius and port coordinates of each device in a silicon photonics GDSII layout.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23123f89'/%3E%3Cg fill='none' stroke='%23ffe278' stroke-width='3'%3E%3Ccircle cx='16' cy='12' r='9'/%3E%3Cpath d='M2 26H30'/%3E%3C/g%3E%3C/svg%3E">
+<title>picoupon | Microring layout</title>
+<style>$style</style>
+</head>
+<body>
+<svg $namespace width="0" height="0" class="masters" aria-hidden="true">$masters</svg>
+<header>
+  <h1>
+    <svg viewBox="0 0 43 40" aria-hidden="true">
+      <path d="M0 20h11M32 20h11M21.5 0v9M21.5 27v8" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      <circle cx="21.5" cy="18" r="13" stroke="currentColor" fill="none" stroke-width="4"/>
+      <path d="M2 37h39" fill="none" stroke="currentColor" stroke-width="4"/>
+    </svg>picoupon
+  </h1>
+  <span class="subject" data-zh="微环测试片版图">Microring layout</span>
+  <nav>
+    <svg aria-hidden="true" viewBox="0 0 22 22"><path d="M11 1v13m-5-5 5 5 5-5M3 14v5h16v-5"/></svg>
+    <a href="coupon.gds" download>GDSII</a>
+    <a href="devices.csv" download>CSV</a>
+    <a href="recipe.json" download target="_blank" rel="noopener" data-zh="配置">Recipe</a>
+    <a href="preview.svg" download target="_blank" rel="noopener">SVG</a>
+  </nav>
+  <a class="repo" href="https://github.com/luyan3/picoupon">GitHub</a>
+  <button id="lang" lang="zh">中文</button>
+</header>
+<main>
+  <aside>
+    <div class="register">
+      <h2 data-zh="端口表">Port map</h2>
+      <span data-zh="$rings 个微环，2 条参考波导，$nports 个端口">$rings $ring_label, 2 references, $nports ports</span>
+    </div>
+    <div class="fields">
+      <span data-zh="器件编号">Cell ID</span>
+      <span data-zh="西端　　东端">West　 East</span>
+      <span>y (µm)</span>
+    </div>
+    <div class="lanes">$rows</div>
+    <div class="mapNote">
+      <span data-zh="↑ ↓ 切换器件。示意图线条已加粗。">↑ ↓ to change cells. Strokes enlarged here.</span>
+    </div>
+  </aside>
+  <figure data-picture aria-labelledby="active">
+    <div class="tools">
+      <div class="device">
+        <h2 id="active" aria-live="polite">$name</h2>
+        <button id="prev" aria-label="Previous cell">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 13 6-6 6 6"/></svg>
+        </button>
+        <button id="next" aria-label="Next cell">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 7 6 6 6-6"/></svg>
+        </button>
+      </div>
+      <div class="views">
+        <button id="fit" aria-pressed="true">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 7V2h5m6 0h5v5M2 13v5h5m6 0h5v-5"/></svg>
+          <span data-zh="全图">Both</span>
+        </button>
+        <button id="cell" aria-pressed="false">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="8" r="6.5"/><path d="M1 18h18"/></svg>
+          <span data-zh="微环">Ring</span>
+        </button>
+        <button id="zoom" aria-pressed="false">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1 8h18M1 12h18M10 1v6M10 13v6M7 4l3 3 3-3M7 16l3-3 3 3"/></svg>
+          <span data-zh="间隙">Gap</span>
+        </button>
+        <button id="dimensions" aria-pressed="true">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 2v16m16-16v16M2 10h16M5 7l-3 3 3 3M15 7l3 3-3 3"/></svg>
+          <span data-zh="标注">Dimensions</span>
+        </button>
+      </div>
+    </div>
+    <div class="stage">
+      <svg id="drawing" $namespace viewBox="0 0 1000 565" aria-hidden="true">
+        $panels
+      </svg>
+    </div>
+    <figcaption>
+      <dl class="sizes">
+        <div><dt data-zh="中心线半径">Centreline radius</dt><dd id="radius">$radius µm</dd></div>
+        <div><dt data-zh="边缘间隙">Edge gap</dt><dd id="gap">$gap nm</dd></div>
+        <div><dt data-zh="芯层宽度">Core width</dt><dd>$width nm</dd></div>
+      </dl>
+      <dl class="ports">
+        <div><dt data-zh="环心">Centre</dt><dd id="center">$center µm</dd></div>
+        <div><dt data-zh="西端 180°">West 180°</dt><dd id="west">(0, $port_y) µm</dd></div>
+        <div><dt data-zh="东端 0°">East 0°</dt><dd id="east">($length, $port_y) µm</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+</main>
+<footer>
+  <span data-zh="GDSII 回读，网格 1 nm">GDSII readback on a 1 nm grid</span>
+  <span data-zh="芯层 1/0　端口 10/0　编号 11/0">Core 1/0　Ports 10/0　IDs 11/0</span>
+  <span data-zh="总线长 $length µm，间距 $pitch µm">Bus $length µm, pitch $pitch µm</span>
+  <span data-zh="通用图层，未做晶圆厂工艺验证。">Generic layers. No foundry sign-off.</span>
+</footer>
+<noscript>Enable JavaScript to select another device. 开启 JavaScript 后可切换器件。</noscript>
+<script>$script</script>
+</body>
+</html>

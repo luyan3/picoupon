@@ -20,6 +20,9 @@ picoupon = "picoupon.__main__:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+picoupon = ["inspector/*.css", "inspector/*.html", "inspector/*.js"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 

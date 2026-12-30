@@ -1,0 +1,188 @@
+:root {
+  --print:#123f89;
+  --tray:#102f60;
+  --paper:#edf2f6;
+  --ink:#12325a;
+  --muted:#506886;
+  --line:#bad6f5;
+  --white:#f9fdff;
+  --mark:#ffe278;
+  --bar:#c0d0df;
+  --m-state:120ms;
+  --m-ease:ease-out;
+  color:var(--white);
+  background:var(--print);
+  font:16px/1.3 Bahnschrift,"Avenir Next","Segoe UI","Microsoft YaHei",sans-serif;
+  font-variant-numeric:tabular-nums;
+}
+* {box-sizing:border-box}
+body {margin:0;height:100vh;height:100dvh;min-height:676px;display:grid;grid-template-rows:auto 1fr auto}
+.masters {position:absolute;pointer-events:none}
+h1,h2,figure,dl,dd {margin:0}
+svg {display:block}
+a,button {font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+a {text-decoration:none}
+button {border:0;padding:0;background:transparent;transition:color var(--m-state) var(--m-ease)}
+a:hover,button:hover:enabled {color:var(--mark)}
+button:focus-visible,a:focus-visible {outline:2px solid var(--mark);outline-offset:2px}
+header,nav,h1,.tools,.device,.views,.views button,footer,.register {display:flex;align-items:center}
+header {gap:29px;background:var(--tray);padding:0 clamp(21px,2vw,42px);min-height:73px}
+h1 {gap:12px;font-size:2rem;letter-spacing:-.04em;line-height:1;font-weight:600}
+h1 svg {width:40px;color:var(--mark)}
+.subject {color:var(--line);font-size:1.06rem}
+nav {margin-left:auto;gap:24px}
+nav svg,button svg {width:20px;stroke:currentColor;stroke-width:1.6;fill:none;stroke-linejoin:round}
+nav svg {color:var(--line);margin-right:-11px}
+nav a,.repo,#lang {padding:9px 0}
+.repo {padding-left:26px;border-left:1px solid #597197}
+#lang {min-width:3.3em}
+main {display:grid;grid-template-columns:clamp(335px,28%,460px) minmax(0,1fr);min-height:0}
+aside {background:var(--paper);color:var(--ink);display:grid;grid-template-rows:auto auto minmax(0,1fr) auto}
+.register {padding:25px 6% 18px;flex-wrap:wrap;gap:6px 18px;justify-content:space-between}
+.register h2 {font-weight:550;font-size:1.35rem;letter-spacing:-.025em}
+.register span,.fields,.mapNote {font-size:.88rem;color:var(--muted)}
+.fields,.row {display:grid;align-items:center;grid-template-columns:1.25fr 1.64fr .74fr;gap:8px;padding:0 6%}
+.fields {height:37px;border-bottom:1px solid var(--bar)}
+.fields span:nth-child(2) {text-align:center}
+.fields span:last-child,.row span:last-child {text-align:right}
+.lanes {overflow-y:auto;display:flex;flex-direction:column;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#91a7bf var(--paper)}
+.row {text-align:left;min-height:47px;flex:1 0 0;width:100%;font-size:1rem;position:relative}
+.row span:first-child {overflow-wrap:anywhere;font-weight:550}
+.row svg {width:100%;height:100%;min-height:39px;max-height:52px;overflow:visible}
+.row span:last-child {overflow-wrap:anywhere;color:var(--muted)}
+.row:hover:enabled {background:#d7e4f0;color:var(--ink)}
+.row[aria-pressed=true],.row[aria-pressed=true]:hover {color:var(--ink);background:var(--mark)}
+.row[aria-pressed=true] span:last-child {color:inherit}
+.row:focus-visible {outline:2px solid var(--ink);outline-offset:-4px}
+.mapNote {padding:13px 6%;border-top:1px solid var(--bar);line-height:1.5}
+figure {
+  display:grid;position:relative;grid-template-rows:auto minmax(0,1fr) auto;min-height:0;
+  background-color:var(--print);
+  background-image:linear-gradient(#8fc2ff24 1px,transparent 1px),linear-gradient(90deg,#8fc2ff24 1px,transparent 1px),
+    linear-gradient(#8fc2ff14 1px,transparent 1px),linear-gradient(90deg,#8fc2ff14 1px,transparent 1px);
+  background-size:100px 100px,100px 100px,20px 20px,20px 20px;
+  background-position:center;
+}
+.tools {justify-content:space-between;flex-wrap:wrap;gap:10px;padding:18px 3.6% 4px}
+.device,.views {gap:8px}
+.device h2 {font-size:1.6rem;font-weight:550;margin-right:10px;letter-spacing:.005em}
+.device button {display:grid;place-items:center;width:34px;height:34px;border:1px solid #aecdf785}
+.device button:hover {border-color:currentColor}
+.views button {gap:7px;color:var(--line);padding:9px 11px;white-space:nowrap;transition:none}
+.views button[aria-pressed=true] {color:var(--white)}
+.views button[aria-pressed=true]:not(#dimensions) {color:var(--print);background:var(--white)}
+.views button:disabled {opacity:.55;cursor:default}
+#dimensions {border-left:1px solid #aecdf785;margin-left:8px;padding:4px 0 4px 19px}
+#dimensions[aria-pressed=true] svg {color:var(--mark)}
+.stage {min-height:0;padding:0 2%}
+#drawing {width:100%;height:100%}
+#drawing.hide-dims .annotations,#drawing.single .leader,#drawing.single .lens,
+#drawing.gap .primary {display:none}
+#drawing.stacked .leader {display:none}
+#drawing.stacked .lens {transform:translate(-488px,550px)}
+figcaption {padding:0 3.6% 17px}
+dl {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+dt {color:var(--line)}
+.sizes {border-top:1px solid #a4c7ea91;padding:15px 0 11px}
+.sizes dd {font-size:clamp(1.4rem,2vw,2rem);margin-top:5px;line-height:1.15}
+#gap {color:var(--mark)}
+.ports {font-size:.94rem}
+.ports div {display:flex;flex-wrap:wrap;gap:3px 10px}
+footer {background:var(--tray);padding:13px 2%;font-size:.89rem;color:var(--line);gap:8px 3.5vw;flex-wrap:wrap}
+footer span:last-child {margin-left:auto}
+@media(min-width:1800px) {
+  :root {font-size:18px}
+}
+@media(max-width:1250px) {
+  .views {gap:4px}
+  .views button {padding:9px 7px}
+  .views svg {width:17px}
+  .register span,.fields,.mapNote {font-size:.82rem}
+  .row {font-size:.94rem}
+  footer {gap:6px 1.8vw;font-size:.84rem}
+  .ports div {display:block}
+  .ports dt {margin-bottom:3px}
+}
+@media(min-width:901px) and (max-height:800px) {
+  header {min-height:59px}
+  .tools {padding-top:13px}
+  .sizes {padding:9px 0}
+  .sizes dd {font-size:1.4rem}
+  figcaption {padding-bottom:11px}
+  .register {padding-top:17px;padding-bottom:11px}
+  .row {min-height:41px}
+  .mapNote,footer {padding-block:9px}
+}
+@media(max-width:1030px) {
+  .subject {display:none}
+  header {gap:20px}
+  .views button svg {display:none}
+  .views button {font-size:.94rem}
+  #dimensions {padding-left:11px;margin-left:4px}
+  .device h2 {font-size:1.3rem}
+  footer {justify-content:space-between}
+  footer span:last-child {margin-left:0}
+}
+@media(max-width:900px) {
+  body {display:block;min-height:0;height:auto}
+  main {display:flex;flex-direction:column-reverse}
+  .device h2 {font-size:1.5rem}
+  .views button svg {display:block}
+  header {min-height:64px;justify-content:space-between}
+  figure {display:block}
+  .stage {height:clamp(336px,55vw,490px)}
+  .ports div {display:flex}
+  .sizes dd {font-size:1.45rem}
+  .lanes {max-height:470px}
+  .fields,.row {grid-template-columns:1fr minmax(0,1.7fr) 1fr}
+  .fields,.row,.register,.mapNote {padding-inline:5%}
+  .register {padding-block:17px 8px}
+  footer {padding:14px 5%}
+  .row {min-height:46px}
+  .row svg {height:43px}
+}
+@media(max-width:660px) {
+  header {display:grid;grid-template-columns:1fr auto auto;gap:0 23px;padding:12px 5% 0}
+  nav {grid-column:1/-1;grid-row:2;width:100%;justify-content:space-between;font-size:.95rem;gap:9px}
+  nav svg {margin-right:0}
+  h1 {font-size:1.65rem;gap:8px}
+  h1 svg {width:30px}
+  .repo {padding-left:0;border-left:none}
+  #lang {text-align:right;min-width:0}
+  .tools {display:block;padding:13px 5% 0}
+  .device {gap:12px}
+  .device button {width:38px;height:36px}
+  #active {margin-right:auto;font-size:1.32rem;overflow-wrap:anywhere}
+  .views {justify-content:space-between;margin-top:10px;gap:2px}
+  .views button {font-size:.87rem;gap:5px}
+  .views svg {width:16px}
+  #dimensions {padding-left:8px}
+  .stage {height:clamp(285px,93vw,430px);padding:0 4%}
+  .stage:has(.both) {height:61vw}
+  .stage:has(.stacked) {height:min(194vw,865px)}
+  .reference text {font-size:36px}
+  .reference text[font-size="34"] {font-size:48px}
+  .primary text,.lens text {font-size:24px}
+  .lens text[font-size="31"] {font-size:33px}
+  figcaption {padding:0 5% 14px}
+  dl {font-size:.79rem;gap:4px 10px}
+  .sizes {padding:10px 0}
+  .sizes dd {font-size:1.14rem}
+  .ports {display:flex;flex-direction:column;font-size:.88rem}
+  .ports div {justify-content:space-between}
+  .ports dt {margin:0}
+  .fields,.row {grid-template-columns:1fr 1.35fr .67fr}
+  .mapNote {display:none}
+  footer {display:grid;gap:6px}
+}
+@media(max-width:385px) {
+  .views button svg {display:none}
+  .views button {font-size:.86rem}
+  .views button:not(#dimensions) {padding-inline:10px}
+  .sizes {font-size:.75rem}
+  .sizes dd {font-size:1.05rem}
+  .row {font-size:.88rem}
+  .register {display:block}
+  .register h2 {margin-bottom:2px}
+}
+@media(prefers-reduced-motion:reduce) {button {transition:none}}

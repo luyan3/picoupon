@@ -1,28 +1,27 @@
-"""Static SVG and interactive offline HTML from the same GDS readback."""
+"""A blueprint and a single-file inspector generated from the same GDS readback."""
 
 from __future__ import annotations
 
 from math import floor, log10
+from pathlib import Path
+from string import Template
 
 from .gds import Report
 
-INK, FADED, PAPER = "#10292f", "#526970", "#f3f5ef"
-TEAL, MINT, AMBER = "#00776c", "#60e6c7", "#ffb56b"
-STYLE = """
-text {font-family:Arial,Helvetica,sans-serif}
-.mono {font-family:"SFMono-Regular",Consolas,"Liberation Mono",monospace}
-.row {outline:none}
-.row .bg {fill:transparent}
-.row[aria-pressed="true"] .bg {fill:#d8f4eb}
-.row:focus-visible .bg {stroke:#00776c;stroke-width:2}
-"""
+NS = 'xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"'
+BLUE, LINE, WHITE = "#123f89", "#adcff1", "#f9fdff"
+YELLOW, PAPER, INK = "#ffe278", "#edf2f6", "#12325a"
+FONT = 'Bahnschrift, "Avenir Next", "Segoe UI", "Microsoft YaHei", sans-serif'
+ASSETS = Path(__file__).parent / "inspector"
 
 
-def _text(x, y, s, size=16, fill=INK, weight=400, anchor="start", mono=False):
-    # Labels are fixed strings or numbers. No arbitrary config strings go in HTML.
-    cls = "mono" if mono else "sans"
+def _um(nm):
+    return f"{nm / 1000:.9g}"
+
+
+def _text(x, y, s, size=20, fill=WHITE, anchor="start", weight=400):
     return (
-        f'<text class="{cls}" x="{x}" y="{y}" font-size="{size}" fill="{fill}" '
+        f'<text x="{x}" y="{y}" font-size="{size}" fill="{fill}" '
         f'font-weight="{weight}" text-anchor="{anchor}">{s}</text>'
     )
 
@@ -32,287 +31,259 @@ def _path(polygons):
 
 
 def _defs(report):
+    """Keep all polygon vertices. Both detail views reuse the same master paths."""
     rings = "".join(
         f'<path id="r{radius}" d="{_path(parts)}"/>' for radius, parts in report.rings.items()
     )
+    return f"""<defs>
+<path id="bus" d="{_path([report.bus])}"/>{rings}
+<clipPath id="detailBox"><rect x="17" y="22" width="507" height="478"/></clipPath>
+<clipPath id="loupe"><circle cx="758" cy="264" r="193"/></clipPath>
+<pattern id="etch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+<path d="M0 0V7" stroke="{BLUE}" stroke-width="2.5"/></pattern>
+<pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+<path d="M20 0H0V20" stroke="#4776b3" stroke-width=".85" fill="none"/></pattern>
+<pattern id="major" width="100" height="100" patternUnits="userSpaceOnUse">
+<rect width="100" height="100" fill="url(#grid)"/>
+<path d="M100 0H0V100" fill="none" stroke="#6590cb" stroke-width="1"/>
+<path d="M0 5V0H5 M100 95V100H95 M95 0H100V5 M5 100H0V95" fill="none" stroke="{LINE}"/></pattern>
+</defs>"""
+
+
+def _use(master, x, y, scale):
     return (
-        "<defs>"
-        f'<path id="bus" d="{_path([report.bus])}"/>{rings}'
-        '<pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse">'
-        '<circle cx="11" cy="11" r="1.1" fill="#2b4d53"/></pattern>'
-        '<clipPath id="upper"><rect x="0" y="70" width="458" height="332"/></clipPath>'
-        '<clipPath id="lower"><rect x="0" y="474" width="710" height="200"/></clipPath>'
-        "</defs>"
+        f'<use xlink:href="#{master}" '
+        f'transform="translate({x:.5f} {y:.5f}) scale({scale:.11g} {-scale:.11g})"/>'
     )
 
 
-def _header(report):
-    count = len(report.devices)
-    return "".join(
-        [
-            '<circle cx="31" cy="38" r="19" fill="none" stroke="#00776c" stroke-width="6"/>',
-            '<path d="M2 68H60" stroke="#00776c" stroke-width="6" stroke-linecap="round"/>',
-            _text(82, 62, "picoupon", 44, INK, 700),
-            _text(313, 57, "Microring sweep", 24, FADED),
-            _text(
-                1346,
-                57,
-                f"{count - 2} RINGS   /   2 REFERENCES   /   {count * 2} PORTS",
-                18,
-                TEAL,
-                700,
-                "end",
-                True,
-            ),
-        ]
+def _scale(x, y, scale):
+    """An exact physical bar with end stops. The background is drafting paper."""
+    decade = 10 ** floor(log10(110 / scale))
+    nm = max(n * decade for n in (1, 2, 5) if n * decade * scale <= 110.0001)
+    width = nm * scale
+    label = f"{_um(nm)} µm" if nm >= 1000 else f"{nm:.9g} nm"
+    return (
+        f'<path d="M{x} {y}h{width}m0 -5v10m{-width} 0v-10" stroke="{WHITE}" '
+        'stroke-width="2.5" fill="none"/>' + _text(x + width + 12, y + 6, label, 21)
     )
 
 
-def _overview(report: Report, height, selected, interactive):
+def _profile(d):
+    """The map keeps the same magnification across all devices in a sweep."""
+    name = d["radius_nm"]
+    bar = _use("bus", d["west_x_nm"], 0, 1)
+    if name:
+        bar += _use(f"r{name}", d["center_x_nm"], d["port_y_nm"] - d["center_y_nm"], 1)
+    return bar
+
+
+def _geometry(d, x, cy, scale):
+    """Move the ring and bus as one object, with SVG y increasing downwards."""
+    bus_y = cy + scale * (d["center_y_nm"] - d["port_y_nm"])
+    return _use(f"r{d['radius_nm']}", x, cy, scale) + _use(
+        "bus", x - d["center_x_nm"] * scale, bus_y, scale
+    )
+
+
+def _straight(d):
+    length, w = d["east_x_nm"], d["width_nm"]
+    scale = 810 / length
+    y = 254
+    # Thin buses have an additional centreline for visibility in the full-length view.
+    return f"""
+<g fill="{WHITE}">{_use("bus", 95, y, scale)}</g>
+<g stroke="{WHITE}" fill="none" stroke-width="1.5">
+<path d="M95 {y}H905M95 177V370M905 177V370M95 353H905"/>
+</g>
+<path d="M95 353l16 -5v10zM905 353l-16 -5v10z" fill="{WHITE}"/>
+{_text(95, 145, "W   180°", 24, YELLOW)}{_text(905, 145, "E   0°", 24, YELLOW, "end")}
+{_text(500, 332, _um(length) + " µm", 34, WHITE, "middle")}
+{_text(95, 410, "x = 0 µm", 21, LINE)}{_text(905, 410, "x = " + _um(length) + " µm", 21, LINE, "end")}
+{_text(500, 223, "w = " + str(w) + " nm", 22, YELLOW, "middle")}
+{_scale(70, 515, scale)}"""
+
+
+def _ring(d, max_gap):
+    r, w, gap = d["radius_nm"], d["width_nm"], d["gap_nm"]
+    scale = 424 / (2 * r + 2 * w + gap)
+    px = r * scale
+    cx, cy = 270, 53 + (r + w / 2) * scale
+    target = cy + (r + w / 2 + gap / 2) * scale
+    # Unlike the fitted ring, the loupe uses one physical scale across the sweep.
+    zoom = 250 / (2 * w + max_gap)
+    # In the loupe, the midpoint of the minimum edge gap sits exactly at (758,264).
+    top = 264 - gap * zoom / 2
+    bottom = 264 + gap * zoom / 2
+    zoom_y = top - (r + w / 2) * zoom
+    rx = cx + px
+    radius_label = _text(cx + px / 2, cy - 14, "R " + _um(r) + " µm", 24, YELLOW, "middle")
+    if px < 155:
+        radius_label = _text(270, 35, "R " + _um(r) + " µm", 22, YELLOW, "middle")
+    # Target the outer edge in the NW quadrant. Its precise location follows the sweep.
+    edge = (r + w / 2) * scale * 2**-0.5
+    wx, wy = cx - edge, cy - edge
+    width_note = (
+        (
+            f'<path d="M{wx},{wy}L{wx - 35},{wy - 35}H27" stroke="{YELLOW}" fill="none" stroke-width="1.5"/>'
+            f'<circle cx="{wx}" cy="{wy}" r="3.5" fill="{YELLOW}"/>'
+            + _text(27, wy - 46, f"w  {w} nm", 21, YELLOW)
+        )
+        if px >= 115
+        else ""
+    )
+    return f"""
+<g class="primary">
+<g clip-path="url(#detailBox)" fill="{WHITE}">
+{_geometry(d, cx, cy, scale)}
+</g>
+<g class="annotations">
+<path d="M20 {cy}H525M270 14V501" fill="none" stroke="{LINE}" stroke-width="1.35" stroke-dasharray="17 6 2 6"/>
+<path d="M261 {cy}H{rx}M270 {cy - 9}v18" stroke="{YELLOW}" stroke-width="2" fill="none"/>
+<path d="M{rx} {cy}l-14 -4v8z" fill="{YELLOW}"/>
+{radius_label}{width_note}
+<circle cx="{cx}" cy="{target}" r="23" stroke="{YELLOW}" stroke-width="2.5" fill="none"/>
+<path class="leader" d="M293 {target}H549L627 408" fill="none" stroke="{YELLOW}" stroke-width="1.75"/>
+</g>
+{_scale(25, 536, scale)}
+</g>
+<g class="lens">
+<g clip-path="url(#loupe)">
+<rect x="564" y="70" width="388" height="388" fill="{BLUE}"/>
+<g fill="{WHITE}">{_geometry(d, 758, zoom_y, zoom)}</g>
+<circle cx="758" cy="264" r="192" fill="url(#etch)" opacity=".43"/>
+<g class="annotations" stroke="{BLUE}" fill="{BLUE}" stroke-width="2">
+<path d="M758 {top}v-55M758 {bottom}v55"/>
+<path d="M758 {top}l-6 -15h12zM758 {bottom}l-6 15h12z"/>
+</g>
+<path class="annotations" d="M758 {top}V{bottom}" stroke="{YELLOW}" stroke-width="2.5"/>
+</g>
+<circle cx="758" cy="264" r="193" fill="none" stroke="{YELLOW}" stroke-width="2.5"/>
+<circle cx="758" cy="264" r="201" fill="none" stroke="{LINE}" stroke-width="1.25" stroke-dasharray="2 6"/>
+{_text(758, 38, f"{gap} nm", 31, YELLOW, "middle", 600)}
+{_scale(656, 527, zoom)}
+</g>"""
+
+
+def _drawing(d, recipe):
+    if d["radius_nm"]:
+        return _ring(d, max(recipe.gaps_nm))
+    return '<g class="reference">' + _straight(d) + "</g>"
+
+
+def _mini_scale(report):
     recipe = report.recipe
-    pitch = (height - 118) / len(report.devices)
-    # Uniform xy scale. Row labels are spaced separately for long, thin coupons.
-    scale = min(0.835 * pitch / recipe.pitch_nm, 290 / recipe.length_nm)
-    dx = scale * recipe.length_nm / 2
-    parts = [
-        f'<rect width="620" height="{height}" rx="18" fill="white"/>',
-        _text(28, 43, "Port map", 25, INK, 700),
-        _text(
-            592,
-            42,
-            f"{recipe.length_nm / 1000:.9g} µm bus   /   {recipe.pitch_nm / 1000:.9g} µm pitch",
-            16,
-            FADED,
-            400,
-            "end",
-        ),
-        _text(28, 86, "CELL", 15, FADED, 700, mono=True),
-        _text(340, 86, "WEST   →   EAST", 15, FADED, 700, "middle", True),
-        _text(592, 86, "Y (µm)", 15, FADED, 700, "end", True),
-    ]
-    max_height = 2 * max(recipe.radii_nm) + recipe.width_nm + max(recipe.gaps_nm)
-    for i, d in enumerate(reversed(report.devices)):
-        name, radius = d["device_id"], d["radius_nm"]
-        y = 100 + i * pitch
-        cy = y + pitch / 2
-        base = cy + max_height * scale / 2
-        focus = 'role="button" tabindex="0"' if interactive else ""
-        active = str(name == selected).lower()
-        color = INK if radius else TEAL
-        parts += [
-            f'<g class="row" data-lane="{name}" aria-pressed="{active}" {focus}>',
-            f'<rect class="bg" x="12" y="{y}" width="596" height="{pitch}" rx="8"/>',
-            _text(28, cy + 6, name, 16, color, 700, mono=True),
-            _text(592, cy + 6, f"{d['port_y_nm'] / 1000:.9g}", 16, color, 400, "end", True),
-            f'<g fill="{color}" stroke="{color}" stroke-width="{0.9 / scale}">',
-            f'<use xlink:href="#bus" transform="translate({340 - dx} {base}) scale({scale} {-scale})"/>',
-        ]
-        if radius:
-            ry = base - (d["center_y_nm"] - d["port_y_nm"]) * scale
-            parts.append(
-                f'<use xlink:href="#r{radius}" transform="translate(340 {ry}) scale({scale} {-scale})"/>'
-            )
-        parts.append("</g></g>")
-    return "".join(parts)
+    tallest = 2 * max(recipe.radii_nm) + 2 * recipe.width_nm + max(recipe.gaps_nm)
+    return min(150 / recipe.length_nm, 28 / tallest), tallest
 
 
-def _scale_bar(x, y, scale):
-    base = 10 ** floor(log10(75 / scale))
-    length = max(m * base for m in (1, 2, 5) if m * base * scale <= 75.001)
-    pixels = length * scale
-    label = f"{length / 1000:.9g} µm" if length >= 1000 else f"{length:g} nm"
-    return f'<path d="M{x},{y}h{pixels}" stroke="white" stroke-width="3"/>' + _text(
-        x, y - 10, label, 14, "white", mono=True
+def _mini(d, scale, tallest, cx, cy):
+    shift = cx - d["east_x_nm"] * scale / 2
+    base = cy + (tallest - d["width_nm"]) * scale / 2
+    return (
+        f'<g transform="translate({shift} {base}) scale({scale})" '
+        f'stroke="currentColor" fill="currentColor" stroke-width="{1.2 / scale}">'
+        f"{_profile(d)}</g>"
     )
-
-
-def _detail(d):
-    radius, width, gap = d["radius_nm"], d["width_nm"], d["gap_nm"]
-    length = d["east_x_nm"] - d["west_x_nm"]
-    cx, cy = 229, 231
-    parts = [
-        _text(28, 44, d["device_id"], 24, "white", 700, mono=True),
-        _text(682, 43, "GDSII  /  READBACK", 16, MINT, 700, "end", True),
-        '<g clip-path="url(#upper)">',
-    ]
-    if radius:
-        scale = 268 / (2 * radius + 2 * width + gap)
-        cy = 97 + (radius + width / 2) * scale
-        bus_y = cy + (radius + width + gap) * scale
-        parts += [
-            f'<use xlink:href="#r{radius}" fill="{MINT}" transform="translate({cx} {cy}) scale({scale} {-scale})"/>',
-            f'<path d="M{cx - 5},{cy}h{radius * scale + 5} M{cx},{cy - 5}v10" stroke="white" stroke-width="1.5"/>',
-            _text(cx + 12, cy - 11, "R", 16, "white", 700, mono=True),
-        ]
-    else:
-        scale, bus_y = 388 / length, cy
-    parts += [
-        f'<use xlink:href="#bus" fill="{AMBER}" transform="translate({cx - length * scale / 2} {bus_y}) scale({scale} {-scale})"/>',
-        _scale_bar(28, 336, scale),
-        "</g>",
-    ]
-    specs = [
-        ("Radius", f"{radius / 1000:.9g} µm" if radius else "Straight"),
-        ("Edge gap", f"{gap} nm" if radius else "—"),
-        ("Core width", f"{width} nm"),
-        ("Port y", f"{d['port_y_nm'] / 1000:.9g} µm"),
-    ]
-    for i, (label, value) in enumerate(specs):
-        parts += [
-            _text(483, 111 + i * 76, label, 17, "#b5c9cc"),
-            _text(483, 143 + i * 76, value, 25, "white", 700),
-        ]
-    if radius:
-        scale = 118 / (2 * width + gap)
-        cx, cy = 355, 568
-        edge = gap * scale / 2
-        ry = cy - edge - (radius + width / 2) * scale
-        by = cy + edge + width * scale / 2
-        parts += [
-            _text(28, 448, "Coupling window", 21, "white", 700),
-            _text(682, 447, f"{gap} nm edge gap", 18, MINT, 700, "end", True),
-            '<g clip-path="url(#lower)">',
-            f'<use xlink:href="#r{radius}" fill="{MINT}" transform="translate({cx} {ry}) scale({scale} {-scale})"/>',
-            f'<use xlink:href="#bus" fill="{AMBER}" transform="translate({cx - length * scale / 2} {by}) scale({scale} {-scale})"/>',
-            f'<path d="M{cx},{cy - edge}v{2 * edge} M{cx - 8},{cy - edge}h16 M{cx - 8},{cy + edge}h16" stroke="white" stroke-width="2"/>',
-            _scale_bar(28, 659, scale),
-            "</g>",
-        ]
-    else:
-        parts += [
-            _text(28, 448, "Straight reference", 21, "white", 700),
-            _text(28, 538, "West     x = 0 µm     /     180°", 19, MINT, mono=True),
-            _text(
-                28, 580, f"East     x = {length / 1000:.9g} µm     /     0°", 19, AMBER, mono=True
-            ),
-            _text(28, 638, "Same bus length and width as every ring lane.", 18, "white"),
-        ]
-    return "".join(parts)
-
-
-def _panels(report, interactive):
-    height = max(680, 118 + 51 * len(report.devices))
-    selected = report.devices[len(report.devices) // 2]["device_id"]
-    overview = _overview(report, height, selected, interactive)
-    detail = [
-        f'<rect width="710" height="680" rx="18" fill="{INK}"/>',
-        '<rect y="70" width="458" height="332" fill="url(#grid)"/>',
-        '<rect y="474" width="710" height="192" fill="url(#grid)"/>',
-        '<path d="M0 402H710M0 70H710M0 474H710" stroke="#406169"/>',
-    ]
-    for d in report.devices:
-        name = d["device_id"]
-        if name == selected or interactive:
-            show = "inline" if name == selected else "none"
-            detail.append(f'<g data-detail="{name}" display="{show}">{_detail(d)}</g>')
-    return height, overview, "".join(detail)
-
-
-NS = 'xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"'
 
 
 def svg(report: Report) -> str:
-    height, overview, detail = _panels(report, False)
-    return "".join(
-        [
-            f'<svg {NS} width="1440" height="{height + 182}" viewBox="0 0 1440 {height + 182}">',
-            "<title>picoupon | Microring test coupon and coupling gap</title>",
-            f"<style>{STYLE}</style>",
-            _defs(report),
-            f'<rect width="100%" height="100%" fill="{PAPER}"/>',
-            f'<g transform="translate(42 5)">{_header(report)}</g>',
-            f'<g transform="translate(42 108)">{overview}</g>',
-            f'<g transform="translate(688 108)">{detail}</g>',
-            _text(
-                44,
-                height + 152,
-                "1 nm grid   /   Core 1:0   /   Ports 10:0   /   IDs 11:0",
-                16,
-                FADED,
-                mono=True,
-            ),
-            _text(
-                1396,
-                height + 152,
-                "Overview strokes enlarged for visibility",
-                16,
-                FADED,
-                400,
-                "end",
-            ),
-            "</svg>",
-        ]
+    """Standalone vector export with all lane IDs and the median lane enlarged."""
+    devices = report.devices
+    selected = devices[len(devices) // 2]
+    scale, tallest = _mini_scale(report)
+    height = max(790, 195 + len(devices) * 49)
+    dy = min(64, (height - 195) / len(devices))
+    lines = []
+    for i, d in enumerate(reversed(devices)):
+        y = 155 + i * dy
+        color = INK if d["radius_nm"] else "#41607e"
+        if d == selected:
+            lines.append(
+                f'<rect x="0" y="{y - dy / 2}" width="425" height="{dy}" fill="{YELLOW}"/>'
+            )
+        lines.extend(
+            [
+                _text(26, y + 6, d["device_id"], 17, color, weight=600),
+                f'<g color="{color}">{_mini(d, scale, tallest, 227, y)}</g>',
+                _text(397, y + 6, _um(d["port_y_nm"]), 17, color, "end"),
+            ]
+        )
+    columns = [
+        ("Bus length", _um(report.recipe.length_nm) + " µm"),
+        ("Port y", _um(selected["port_y_nm"]) + " µm"),
+        ("Width", str(selected["width_nm"]) + " nm"),
+        ("Gap", str(selected["gap_nm"]) + " nm"),
+    ]
+    caption = "".join(
+        _text(478 + i * 246, 716, k, 19, LINE) + _text(478 + i * 246, 749, v, 22)
+        for i, (k, v) in enumerate(columns)
     )
-
-
-_INTERACTION = """
-const rows = Array.from(document.querySelectorAll('.row'));
-function select(index) {
-  const name = rows[index].dataset.lane;
-  rows.forEach((row, i) => row.setAttribute('aria-pressed', String(i === index)));
-  document.querySelectorAll('[data-detail]').forEach(panel => {
-    panel.setAttribute('display', panel.dataset.detail === name ? 'inline' : 'none');
-  });
-  document.getElementById('active').textContent = name;
-}
-rows.forEach((row, i) => {
-  row.onclick = () => select(i);
-  row.onkeydown = event => {
-    const delta = { ArrowDown: 1, ArrowUp: -1, Enter: 0, ' ': 0 }[event.key];
-    if (delta === undefined) return;
-    event.preventDefault();
-    const next = (i + delta + rows.length) % rows.length;
-    rows[next].focus();
-    select(next);
-  };
-});
-document.addEventListener('keydown', event => {
-  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
-  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-  const selected = rows.find(row => row.getAttribute('aria-pressed') === 'true');
-  selected.onkeydown(event);
-});
+    return f"""<svg {NS} width="1480" height="{height}" viewBox="0 0 1480 {height}">
+<title>picoupon. {selected["device_id"]} and the coupling gap</title>
+<style>text{{font-family:{FONT}}}</style>
+{_defs(report)}
+<rect width="1480" height="{height}" fill="{BLUE}"/>
+<rect x="425" width="1055" height="672" fill="url(#major)"/>
+<rect width="425" height="{height}" fill="{PAPER}"/>
+{_text(26, 57, "picoupon", 37, INK, weight=700)}
+{_text(26, 103, "Cell", 17, INK)}{_text(397, 103, "Port y (µm)", 17, INK, "end")}
+{"".join(lines)}
+{_text(27, height - 23, "Locator strokes enlarged", 16, INK)}
+{_text(477, 63, selected["device_id"], 30)}
+{_text(1430, 63, "GDSII readback", 21, LINE, "end")}
+<g transform="translate(453 88)">{_drawing(selected, recipe=report.recipe)}</g>
+{caption}
+</svg>
 """
 
 
+def _rows(report, selected):
+    scale, tallest = _mini_scale(report)
+    for d in reversed(report.devices):
+        name = d["device_id"]
+        pressed = str(d == selected).lower()
+        # Only validated generator IDs and integer measurements enter the template.
+        yield f"""<button class="row" data-lane="{name}" aria-pressed="{pressed}">
+<span>{name}</span>
+<svg viewBox="0 0 162 37" aria-hidden="true">{_mini(d, scale, tallest, 81, 18.5)}</svg>
+<span>{_um(d["port_y_nm"])}</span>
+</button>"""
+
+
+def _panels(report, selected):
+    for d in reversed(report.devices):
+        mode = "inline" if d == selected else "none"
+        by = _um(d["port_y_nm"])
+        center = f"({_um(d['center_x_nm'])}, {_um(d['center_y_nm'])}) µm" if d["radius_nm"] else "—"
+        r = _um(d["radius_nm"]) + " µm" if d["radius_nm"] else "—"
+        gap = f"{d['gap_nm']} nm" if d["radius_nm"] else "—"
+        yield f"""<g data-detail="{d["device_id"]}" display="{mode}"
+ data-west="(0, {by}) µm" data-east="({_um(d["east_x_nm"])}, {by}) µm"
+ data-center="{center}" data-radius="{r}" data-gap="{gap}">
+{_drawing(d, report.recipe)}</g>"""
+
+
 def html(report: Report) -> str:
-    height, overview, detail = _panels(report, True)
-    return f"""<!doctype html>
-<html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke='%2300776c' stroke-width='4'%3E%3Ccircle cx='16' cy='12' r='9'/%3E%3Cpath d='M1 28H31'/%3E%3C/g%3E%3C/svg%3E">
-<title>picoupon · Port inspector</title>
-<style>{STYLE}
-body {{max-width:1340px;margin:1rem auto;padding:0 3%;background:{PAPER};font:17px Arial,sans-serif;color:{INK}}}
-main {{display:grid;grid-template-columns:620fr 710fr;align-items:start;gap:2%}}
-svg {{display:block;width:100%}}
-.row {{cursor:pointer}}
-.row:hover .bg {{stroke:{TEAL}}}
-.sticky {{position:sticky;top:10px}}
-footer {{margin:1rem 0;color:{FADED};font-size:15px}}
-nav {{display:flex;align-items:center;justify-content:space-between;gap:0.4rem 1rem;flex-wrap:wrap;margin:0.5rem 0 1rem}}
-nav a {{color:{TEAL};text-underline-offset:4px;font-weight:600;margin-right:1rem}}
-nav a:hover {{color:{INK}}}
-@media(max-width:800px) {{
-  main {{display:flex;flex-direction:column;gap:12px}}
-  .sticky {{order:-1;position:static}}
-  .map {{max-height:45vh;overflow:auto;width:100%}}
-}}
-</style>
-<svg {NS} viewBox="0 0 1350 88">{_defs(report)}{_header(report)}</svg>
-<nav>
-<span>Select a row or use ↑ ↓ &nbsp; <b aria-live="polite" id="active">{report.devices[len(report.devices) // 2]["device_id"]}</b></span>
-<span>
-  <a href="coupon.gds" download>GDSII</a>
-  <a href="devices.csv" download>CSV</a>
-  <a href="recipe.json" download target="_blank" rel="noopener">Recipe</a>
-  <a href="preview.svg" download target="_blank" rel="noopener">SVG</a>
-</span>
-</nav>
-<main>
-<div class="map"><svg {NS} viewBox="0 0 620 {height}">{overview}</svg></div>
-<svg class="sticky" {NS} viewBox="0 0 710 680">{detail}</svg>
-</main>
-<footer>1 nm grid · Core 1:0 · Ports 10:0 · IDs 11:0 · Overview strokes enlarged for visibility · Generic layers, no foundry sign-off</footer>
-<script>{_INTERACTION}</script>
-</html>"""
+    """Inline styles, paths and controls so the result also works over file://."""
+    selected = report.devices[len(report.devices) // 2]
+    template = Template((ASSETS / "page.html").read_text(encoding="utf-8"))
+    return template.substitute(
+        style=(ASSETS / "sheet.css").read_text(encoding="utf-8"),
+        script=(ASSETS / "controls.js").read_text(encoding="utf-8"),
+        namespace=NS,
+        masters=_defs(report),
+        rows="\n".join(_rows(report, selected)),
+        panels="\n".join(_panels(report, selected)),
+        name=selected["device_id"],
+        radius=_um(selected["radius_nm"]),
+        gap=selected["gap_nm"],
+        width=selected["width_nm"],
+        length=_um(report.recipe.length_nm),
+        pitch=_um(report.recipe.pitch_nm),
+        rings=len(report.devices) - 2,
+        ring_label="ring" if len(report.devices) == 3 else "rings",
+        nports=len(report.devices) * 2,
+        port_y=_um(selected["port_y_nm"]),
+        center=f"({_um(selected['center_x_nm'])}, {_um(selected['center_y_nm'])})",
+    )

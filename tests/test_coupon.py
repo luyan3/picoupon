@@ -9,7 +9,7 @@ import gdstk
 import numpy as np
 import pytest
 
-from picoupon import Recipe, build, check, inspect_gds, write_gds
+from picoupon import Recipe, build, check, inspect_gds, view, write_gds
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -21,7 +21,35 @@ def test_checked_in_example():
     html = (folder / "index.html").read_text(encoding="utf-8")
     assert 'href="coupon.gds" download' in html
     assert html.count("data-lane=") == len(report.devices)
-    assert (folder / "preview.svg").is_file()
+    assert html == view.html(report)
+    assert (folder / "preview.svg").read_text(encoding="utf-8") == view.svg(report)
+
+
+def test_loupe_same_scale_and_gap_matches_readback():
+    """The measured white edges must be the indicated distance apart."""
+    report = check(ROOT / "docs")
+    scales = set()
+    for d in report.devices[1:-1]:
+        detail = ET.fromstring(
+            f'<svg xmlns:xlink="http://www.w3.org/1999/xlink">'
+            f"{view._drawing(d, report.recipe)}</svg>"
+        )
+        lens = detail.find(".//*[@class='lens']")
+        ring, bus = lens.findall(".//use")
+
+        def scale_and_y(node):
+            parts = node.attrib["transform"].replace(")", "").split()
+            return float(parts[2].split("(")[1]), float(parts[1])
+
+        scale, ring_y = scale_and_y(ring)
+        bus_scale, bus_y = scale_and_y(bus)
+        assert scale == bus_scale
+        scales.add(scale)
+        bottom_edge = ring_y + scale * (d["radius_nm"] + d["width_nm"] / 2)
+        top_edge = bus_y - scale * d["width_nm"] / 2
+        assert (top_edge - bottom_edge) / scale == pytest.approx(d["gap_nm"], abs=0.001)
+        assert (top_edge + bottom_edge) / 2 == pytest.approx(264)
+    assert len(scales) == 1
 
 
 def test_full_bundle(tmp_path):

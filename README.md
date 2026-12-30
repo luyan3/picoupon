@@ -1,18 +1,20 @@
 # picoupon
 
-**[Explore the GDSII readback · 在线查看版图](https://luyan3.github.io/picoupon/)**
+[Inspect the layout](https://luyan3.github.io/picoupon/?lang=en) · [在线查看版图](https://luyan3.github.io/picoupon/?lang=zh) · [中文指南](#中文指南)
 
-**Generate a silicon photonics microring test coupon and keep the device IDs with the measurements.** A JSON recipe becomes a hierarchical GDSII layout, a CSV port map and an offline inspector. Each ring gets its own bus. Two straight buses bracket the sweep as references.
+Select **R10000G180** in the port map. Its name encodes a 10 µm centreline radius and a 180 nm coupling gap. The drawing shows the polygon edges that define the gap. The CSV gives the coordinates of both ports under that same ID.
 
-硅光微环测试片生成器。按半径和耦合间隙批量生成版图，从导出的 GDSII 回读实际几何尺寸，生成端口清单和离线交互预览。[中文指南](#中文指南)
+picoupon builds a silicon photonics test coupon from a JSON recipe. Each microring has its own bus, with one straight reference at each end of the sweep. The program reads back the GDSII file to create the CSV and both drawings.
 
-![Readback of a nine-ring coupon with a 10 µm radius and a 180 nm gap selected](docs/preview.svg)
+[![The port map, dimensioned microring and a magnified 180 nm gap between the ring and bus](docs/inspector.png)](https://luyan3.github.io/picoupon/)
 
-[Example GDSII](docs/coupon.gds) · [Device CSV](docs/devices.csv) · [Recipe](docs/recipe.json) · [Offline inspector](docs/index.html)
+[Example GDSII](docs/coupon.gds) · [Device CSV](docs/devices.csv) · [Recipe](docs/recipe.json) · [Vector drawing](docs/preview.svg) · [Offline inspector](docs/index.html)
 
 ## Try the example
 
-Download the repository and open `docs/index.html` locally. Click any row or press ↑ and ↓ to move through the devices. The mint ring and amber bus share the same physical core layer. In the port map, strokes are enlarged and rows are spaced for readability. Use the detail views and the CSV for dimensions.
+Open `docs/index.html` locally. Click a row or use ↑ and ↓ to change devices. The port map runs from high to low y. Its strokes are enlarged and rows spaced for readability. With the map focused, Home and End select the straight references.
+
+Select **Gap** and step through the three 10 µm rings. The magnifier holds its scale as the gap changes from 240 to 180 to 120 nm. **Ring** fits each device separately. **Both** links the two views, and **Dimensions** toggles the construction lines. Use the white scale bars to read distances. The blue grid is a drawing aid. The ring and bus both belong to core layer 1/0.
 
 To generate a new coupon, run these commands from the repository root in a Python 3.10+ environment.
 
@@ -106,7 +108,9 @@ For geometry alone, use `write_gds(path, recipe)` followed by `inspect_gds(path,
 
 ## 中文指南
 
-下载仓库后，可直接双击 `docs/index.html` 查看示例。点击任意一行，或按 ↑ ↓ 切换器件。右侧的绿色微环和橙色总线在实际版图中都属于 `1/0` 芯层。左侧列表会加粗线条，查看间隙请用右侧局部放大图和 CSV。
+点开[中文版图](https://luyan3.github.io/picoupon/?lang=zh)，选中 `R10000G180`。这只微环的中心线半径是 10 µm，环与总线之间留了 180 nm。按 ↑ 看 240 nm 的间隙，再按两次 ↓ 看 120 nm。点“间隙”可以单独查看放大图，切换器件时放大倍数保持不变。
+
+端口表按 y 坐标从高到低排列，示意图的线条经过加粗。点“微环”时，每只环会按画面大小单独缩放。点“全图”可同时查看微环和耦合区。读数时请用白色比例尺，背景网格仅供对齐。微环和总线都在 `1/0` 芯层。下载仓库后，双击 `docs/index.html` 可离线查看。
 
 1. 在项目根目录运行 `python -m pip install .`，需要 Python 3.10 或以上版本。
 2. 编辑 `examples/sweep.json`，所有长度均用整数纳米表示。`radii_nm` 是微环中心线半径，`gaps_nm` 是环和总线的边缘间隙，`pitch_nm` 是相邻总线的中心距。宽度和总线长度须为偶数。
