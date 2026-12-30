@@ -76,6 +76,14 @@ uv run --no-project --python 3.12 --with gdsfactory==9.51.0 python examples/gdsf
 
 With this version, both hierarchical and flattened exports retain all 44 promoted ports when `with_metadata=True`. Turning metadata off leaves the 44 port texts but zero native ports on reimport. The repeated labels still identify local ports. For example, `B_R10000G180.W` now faces 270° at (610, 100) µm. The example uses the generic PDK and checks layout bookkeeping only.
 
+**Reading measurement labels with SiEPIC.** The [label example](examples/siepic_labels.py) checks the original GDS, then tries three texts in separate in-memory copies. Run from the repository root.
+
+```sh
+uv run --no-project --python 3.12 --with siepic==0.5.33 --with klayout==0.30.14 python examples/siepic_labels.py
+```
+
+The original port and device labels produce zero measurement records. In SiEPIC 0.5.33, `opt_TE_1550_R10000G180` puts the ID in the type field. Inserting `ring_` before the ID yields `type=ring` and `deviceID=R10000G180`. This checks the [parser](https://github.com/SiEPIC/SiEPIC-Tools/blob/v0.5.33/klayout_dot_config/python/SiEPIC/utils/__init__.py#L1329-L1356) at the west bus endpoint only. The sample has no grating couplers or foundry-specific measurement recipe.
+
 If you separately install [RingTrace](https://github.com/luyan3/ringtrace) and measure that device, save the wavelength and through-port power in columns `wavelength_nm,power_db`. Convert the manifest radius from nm to µm when fitting the scan.
 
 ```sh
