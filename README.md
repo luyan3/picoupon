@@ -84,16 +84,18 @@ uv run --no-project --python 3.12 --with siepic==0.5.33 --with klayout==0.30.14 
 
 The original port and device labels produce zero measurement records. In SiEPIC 0.5.33, `opt_TE_1550_R10000G180` puts the ID in the type field. Inserting `ring_` before the ID yields `type=ring` and `deviceID=R10000G180`. This checks the [parser](https://github.com/SiEPIC/SiEPIC-Tools/blob/v0.5.33/klayout_dot_config/python/SiEPIC/utils/__init__.py#L1329-L1356) at the west bus endpoint only. The sample has no grating couplers or foundry-specific measurement recipe.
 
-If you separately install [RingTrace](https://github.com/luyan3/ringtrace) and measure that device, save the wavelength and through-port power in columns `wavelength_nm,power_db`. Convert the manifest radius from nm to µm when fitting the scan.
+**Keep each coupon's scans with its own manifest.** Two coupons with different waveguide widths can both have a ring called `R10000G180`. If they share a scan directory, [the same spectrum can be fitted twice](https://github.com/luyan3/picoupon/issues/1).
+
+For the coupon built above, create `demo/scans/` beside `demo/devices.csv`. Save each measured ring as `<device_id>.csv` with columns `wavelength_nm,power_db`. To fit a single scan with [RingTrace](https://github.com/luyan3/ringtrace), convert the manifest radius from nm to µm.
 
 ```sh
-ringtrace fit R10000G180.csv -o fit-R10000G180 --radius-um 10
+ringtrace fit demo/scans/R10000G180.csv -o demo/fit-R10000G180 --radius-um 10
 ```
 
-For a full sweep, put one `<device_id>.csv` per measured ring in a `scans` folder. RingTrace can read the appropriate radius from the manifest for each device.
+For a full sweep, RingTrace reads the radius from the manifest. A ring with no matching CSV in this coupon's folder gets a `missing` row.
 
 ```sh
-ringtrace batch demo/devices.csv scans -o summary.csv
+ringtrace batch demo/devices.csv demo/scans -o demo/summary.csv
 ```
 
 The layout package supplies geometry. A spectrum must come from a measurement or a separate simulation.
@@ -134,7 +136,7 @@ For geometry alone, use `write_gds(path, recipe)` followed by `inspect_gds(path,
 2. 编辑 `examples/sweep.json`，所有长度均用整数纳米表示。`radii_nm` 是微环中心线半径，`gaps_nm` 是环和总线的边缘间隙，`pitch_nm` 是相邻总线的中心距。宽度和总线长度须为偶数。
 3. 运行 `picoupon build examples/sweep.json --out demo`。每次指定一个新目录，避免覆盖历史版图。打开 `demo/inspect.html` 查看结果。
 4. 用 `picoupon check demo` 复核 GDSII 与端口清单。建议将实测光谱文件按 `device_id` 命名，如 `R10000G180.csv`。直通参考波导为 `REF_LO` 和 `REF_HI`。
-5. 可选步骤。另行安装 RingTrace，将每个微环的透射谱放进 `scans` 文件夹，列名使用 `wavelength_nm,power_db`。运行 `ringtrace batch demo/devices.csv scans -o summary.csv`，按清单批量匹配半径和光谱。
+5. 如需用 RingTrace 批量拟合，在这张测试片的目录里新建 `demo/scans/`，将光谱存为 `demo/scans/R10000G180.csv` 等文件，列名使用 `wavelength_nm,power_db`。运行 `ringtrace batch demo/devices.csv demo/scans -o demo/summary.csv`。每张片单独建目录，避免同名微环读到别片的光谱。本片目录里缺谱的微环会标为 `missing`。
 
 默认示例包含 9 个微环、2 条参考波导和 22 个端口。读回的最小耦合间隙为 120 nm，相邻通道最小净距为 8,860 nm。这些数值只反映版图几何。端口是用于后续布线的接口，实际流片前还需接入相应工艺库、设计耦合器并完成光学仿真和工艺规则检查。
 
