@@ -10,6 +10,8 @@ picoupon builds a silicon photonics test coupon from a JSON recipe. Each microri
 
 [Example GDSII](docs/coupon.gds) · [Device CSV](docs/devices.csv) · [Recipe](docs/recipe.json) · [Vector drawing](docs/preview.svg) · [Offline inspector](docs/index.html)
 
+[How do you keep scans from different coupons apart?](https://github.com/luyan3/picoupon/issues/1) · 不同测试片有同名微环，光谱文件怎么存？
+
 ## Try the example
 
 Open `docs/index.html` locally. Click a row or use ↑ and ↓ to change devices. The port map runs from high to low y. Its strokes are enlarged and rows spaced for readability. With the map focused, Home and End select the straight references.
