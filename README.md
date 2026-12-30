@@ -129,3 +129,7 @@ For geometry alone, use `write_gds(path, recipe)` followed by `inspect_gds(path,
 5. 可选步骤。另行安装 RingTrace，将每个微环的透射谱放进 `scans` 文件夹，列名使用 `wavelength_nm,power_db`。运行 `ringtrace batch demo/devices.csv scans -o summary.csv`，按清单批量匹配半径和光谱。
 
 默认示例包含 9 个微环、2 条参考波导和 22 个端口。读回的最小耦合间隙为 120 nm，相邻通道最小净距为 8,860 nm。这些数值只反映版图几何。端口是用于后续布线的接口，实际流片前还需接入相应工艺库、设计耦合器并完成光学仿真和工艺规则检查。
+
+## License
+
+[MIT](LICENSE) © 2026 luyan3.
