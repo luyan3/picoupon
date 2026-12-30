@@ -1,6 +1,6 @@
 # picoupon
 
-[Inspect the layout](https://luyan3.github.io/picoupon/?lang=en) · [在线查看版图](https://luyan3.github.io/picoupon/?lang=zh) · [中文指南](#中文指南)
+[Inspect the layout](https://luyan3.github.io/picoupon/?lang=en) · [在线查看版图](https://luyan3.github.io/picoupon/?lang=zh) · [中文指南](#中文指南) · [8 photonics labs · 硅光实验手册](https://luyan3.github.io/mzi-studio/labs/#picoupon)
 
 Select **R10000G180** in the port map. Its name encodes a 10 µm centreline radius and a 180 nm coupling gap. The drawing shows the polygon edges that define the gap. The CSV gives the coordinates of both ports under that same ID.
 
